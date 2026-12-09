@@ -94,6 +94,7 @@
   function banner() {
     if (Api.isLive()) {
       var s = lastChecked ? '<div class="live-strip">' + esc(t("last_checked")) + ": " + esc(lastChecked) + " · " + esc(t("auto_refresh")) + "</div>" : "";
+      if (Api.provider && Api.provider() === "football-data") s += '<div class="delay-strip">ⓘ ' + esc(t("fd_delayed_note")) + "</div>";
       if (DATA.stale) s += '<div class="stale-strip">⚠ ' + esc(t("stale_note")) + "</div>";
       return s;
     }
@@ -229,6 +230,9 @@
       '<div class="league-hero">' + (lg.logo ? '<img class="lglogo xl" src="' + esc(lg.logo) + '" alt="" onerror="this.style.display=\'none\'">' : "") +
       "<div><h2>" + esc(lg.name) + "</h2><p>" + esc(lg.country) + "</p></div>" +
       '<button class="star league-star big" data-league="' + esc(lg.id) + '" title="' + esc(t("fav_league")) + '">' + (isFavLeague(lg.id) ? "★" : "☆") + "</button></div>";
+    if (Api.provider && Api.provider() === "football-data" && Api.leagueCovered && !Api.leagueCovered(lg.id)) {
+      return html + '<p class="empty">' + esc(t("fd_not_covered")) + "</p>";
+    }
     var c = DATA.leagueCache[lg.id];
     if (!c) {
       ensureLeague(lg.id);
@@ -305,7 +309,10 @@
     return html + "</div>";
   }
   function lineupsHtml(m) {
-    if (!m.lineups || !m.lineups.length) return '<p class="empty">' + esc(t("lineups_none")) + "</p>";
+    if (!m.lineups || !m.lineups.length) {
+      var noneKey = (Api.provider && Api.provider() === "football-data") ? "lineups_none_fd" : "lineups_none";
+      return '<p class="empty">' + esc(t(noneKey)) + "</p>";
+    }
     return m.lineups.map(function (side) {
       var groups = { G: [], D: [], M: [], F: [] };
       side.startXI.forEach(function (p) { (groups[p.pos] || groups.M).push(p); });

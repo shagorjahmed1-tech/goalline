@@ -5,12 +5,21 @@
        real-shaped API-Football response bodies. The sample router below
        answers the same endpoint paths from those bodies, so the mapping
        code is identical in both modes.
-     - API-FOOTBALL backend: v3.football.api-sports.io when
-       config.apiKey is set (key sent as a header — see config.js).
+     - API-FOOTBALL backend: v3.football.api-sports.io when the
+       provider is "api-football" (key sent as a header — see config.js).
        The mapping is written against the documented v3 response shapes
        (API-RESEARCH.md) and is exercised end-to-end by the sample
        backend + tools/, but it has NOT been called against the live API
        (no key exists yet) — flagged honestly in BUILD-NOTES.
+     - FOOTBALL-DATA backend: api.football-data.org/v4 when the provider
+       is "football-data" (token sent as the X-Auth-Token header). Its
+       responses are TRANSLATED into API-Football-shaped bodies by the
+       fd* functions below, so the same mapping code runs in all three
+       modes. Free-plan reality (API-RESEARCH.md): current season, but
+       scores are DELAYED, there are NO lineups, and Saudi Pro League /
+       MLS / Europa League / FA Cup are not covered — those league pages
+       show an honest "not covered" state in this mode, never sample
+       data dressed as live.
 
    QUOTA DISCIPLINE (ScoreLine v2 lessons, from day one): the paid key's
    quota is shared by every visitor, so EVERY response goes through a
@@ -24,8 +33,18 @@
    the cache first. Expected hit costs are documented in BUILD-NOTES. */
 (function () {
   "use strict";
-  var cfg = window.GL_CONFIG || { apiKey: "" };
-  var LIVE = !!(cfg.apiKey && cfg.apiKey.trim());
+  var cfg = window.GL_CONFIG || {};
+  /* Provider selection: an explicit "api-football"/"football-data" in
+     config wins; "sample" (or no provider) falls through to whichever
+     credential is present, so pasting a token alone flips the site. */
+  var PROVIDER = (function () {
+    var p = String(cfg.provider || "").toLowerCase();
+    if (p === "api-football" || p === "football-data") return p;
+    if (cfg.apiKey && String(cfg.apiKey).trim()) return "api-football";
+    if (cfg.fdToken && String(cfg.fdToken).trim()) return "football-data";
+    return "sample";
+  })();
+  var LIVE = PROVIDER !== "sample";
   var SEASON = cfg.season || 2025;
 
   function sample() { return window.GL_SAMPLE; }
@@ -33,22 +52,48 @@
   /* The curated competition catalogue (owner's major-only rule). This is
      product configuration, not API data: in live mode the league ids are
      passed straight to the endpoints, so the catalogue costs 0 hits. */
+  /* `fd` is the competition's football-data.org v4 code, or null when
+     that provider does not carry the competition at all (its free plan
+     has no Europa League, FA Cup, Saudi Pro League or MLS). */
   var LEAGUES = [
-    { id: 39, name: "Premier League", country: "England", colour: "#3D195B" },
-    { id: 140, name: "La Liga", country: "Spain", colour: "#EE8707" },
-    { id: 78, name: "Bundesliga", country: "Germany", colour: "#D20515" },
-    { id: 135, name: "Serie A", country: "Italy", colour: "#024494" },
-    { id: 61, name: "Ligue 1", country: "France", colour: "#091C3E" },
-    { id: 2, name: "Champions League", country: "World", colour: "#0E1E5B" },
-    { id: 3, name: "Europa League", country: "World", colour: "#F54B00" },
-    { id: 45, name: "FA Cup", country: "England", colour: "#A6093D" },
-    { id: 1, name: "World Cup", country: "World", colour: "#7A5C00" },
-    { id: 307, name: "Saudi Pro League", country: "Saudi Arabia", colour: "#006838" },
-    { id: 253, name: "MLS", country: "USA", colour: "#00235D" }
+    { id: 39, name: "Premier League", country: "England", colour: "#3D195B", fd: "PL" },
+    { id: 140, name: "La Liga", country: "Spain", colour: "#EE8707", fd: "PD" },
+    { id: 78, name: "Bundesliga", country: "Germany", colour: "#D20515", fd: "BL1" },
+    { id: 135, name: "Serie A", country: "Italy", colour: "#024494", fd: "SA" },
+    { id: 61, name: "Ligue 1", country: "France", colour: "#091C3E", fd: "FL1" },
+    { id: 2, name: "Champions League", country: "World", colour: "#0E1E5B", fd: "CL" },
+    { id: 3, name: "Europa League", country: "World", colour: "#F54B00", fd: null },
+    { id: 45, name: "FA Cup", country: "England", colour: "#A6093D", fd: null },
+    { id: 1, name: "World Cup", country: "World", colour: "#7A5C00", fd: "WC" },
+    { id: 307, name: "Saudi Pro League", country: "Saudi Arabia", colour: "#006838", fd: null },
+    { id: 253, name: "MLS", country: "USA", colour: "#00235D", fd: null }
   ];
+  /* The remaining competitions on football-data.org's free plan. They
+     exist ONLY in football-data mode (their ids are site-side, not
+     API-Football ids, and they never appear in sample/api-football
+     mode, where those ids would mean nothing). */
+  var FD_EXTRA = [
+    { id: 9201, name: "Championship", country: "England", colour: "#8A6D1F", fd: "ELC" },
+    { id: 9202, name: "Eredivisie", country: "Netherlands", colour: "#E8710A", fd: "DED" },
+    { id: 9203, name: "Primeira Liga", country: "Portugal", colour: "#1D8348", fd: "PPL" },
+    { id: 9204, name: "Série A", country: "Brazil", colour: "#8A7D1B", fd: "BSA" },
+    { id: 9205, name: "European Championship", country: "Europe", colour: "#2E5A88", fd: "EC" }
+  ];
+  var ALL_LEAGUES = LEAGUES.concat(FD_EXTRA);
   function leagueLogo(id) { return "https://media.api-sports.io/football/leagues/" + id + ".png"; }
   LEAGUES.forEach(function (l) { l.logo = leagueLogo(l.id); });
-  function leagueById(id) { return LEAGUES.filter(function (l) { return l.id === Number(id); })[0] || null; }
+  FD_EXTRA.forEach(function (l) { l.logo = ""; });
+  function leagueById(id) { return ALL_LEAGUES.filter(function (l) { return l.id === Number(id); })[0] || null; }
+  function leagueByFdCode(code) { return ALL_LEAGUES.filter(function (l) { return l.fd === code; })[0] || null; }
+  function publicLeagues() { return PROVIDER === "football-data" ? ALL_LEAGUES.slice() : LEAGUES.slice(); }
+  /* In football-data mode a competition is covered only if the provider
+     carries it (fd code present). Other modes cover the catalogue. */
+  function leagueCovered(id) {
+    var lg = leagueById(id);
+    if (!lg) return false;
+    if (PROVIDER === "football-data") return !!lg.fd;
+    return LEAGUES.indexOf(lg) >= 0;
+  }
 
   /* ---------------- response cache ---------------- */
   var LS_PREFIX = "glcache:";
@@ -126,27 +171,230 @@
     return Promise.reject(new Error("sample router: unhandled path " + path));
   }
 
-  function fetchJson(path) { return LIVE ? liveFetchJson(path) : sampleFetchJson(path); }
+  /* ---------------- football-data.org v4 backend ----------------
+     Answers the adapter's internal endpoint paths from the v4 API and
+     TRANSLATES every response into the API-Football body shapes the
+     mapping code below already consumes. Rate limit on the free plan
+     is 10 requests/minute: the board is ONE /matches call (status
+     filter server-side), fixtures-by-date is ONE call, a league page
+     is standings + scorers + last + next, a match detail is the match
+     object twice at most (fixture + events read the same resource) —
+     and lineups/statistics are answered locally with empty bodies
+     because the free plan does not have them (0 network calls). */
+  function fdEnvOf(list) { return { get: "", parameters: {}, errors: [], results: list.length, paging: { current: 1, total: 1 }, response: list }; }
+  function fdParseQuery(path) {
+    var q = {};
+    (path.split("?")[1] || "").split("&").forEach(function (kv) {
+      if (!kv) return;
+      var p = kv.split("="); q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || "");
+    });
+    return q;
+  }
+  function fdGet(rawPath) {
+    return fetch((cfg.fdBase || "https://api.football-data.org/v4") + rawPath, {
+      headers: { "X-Auth-Token": cfg.fdToken }
+    }).then(function (r) {
+      if (!r.ok) throw new Error("football-data API " + r.status);
+      return r.json();
+    });
+  }
+  function fdStatusFor(m) {
+    var el = null;
+    if (m.minute != null && m.minute !== "") { var n = parseInt(m.minute, 10); if (!isNaN(n)) el = n; }
+    switch (m.status) {
+      case "IN_PLAY": return { short: el != null && el > 45 ? "2H" : "1H", long: el != null && el > 45 ? "Second Half" : "First Half", elapsed: el };
+      case "PAUSED": return { short: "HT", long: "Halftime", elapsed: el };
+      case "FINISHED": return { short: "FT", long: "Match Finished", elapsed: el };
+      case "POSTPONED": return { short: "PST", long: "Match Postponed", elapsed: null };
+      case "SUSPENDED": return { short: "SUSP", long: "Match Suspended", elapsed: el };
+      case "CANCELLED": return { short: "CANC", long: "Match Cancelled", elapsed: null };
+      case "AWARDED": return { short: "FT", long: "Match Finished", elapsed: el };
+      default: return { short: "NS", long: "Not Started", elapsed: null }; /* SCHEDULED / TIMED */
+    }
+  }
+  function fdRound(m) {
+    if (m.matchday != null) return (m.stage === "REGULAR_SEASON" ? "Regular Season - " : "Matchday ") + m.matchday;
+    return m.stage ? String(m.stage).replace(/_/g, " ") : "";
+  }
+  function fdTeam(t, winner) {
+    return { id: t.id, name: t.name, logo: t.crest || "", winner: winner == null ? null : winner };
+  }
+  /* v4 Match -> API-Football fixture shape. The competition is mapped
+     to the SITE's league id (via its code), so grouping, favourites
+     and league pages all key off the catalogue, not v4's numeric ids.
+     v4 matches carry no venue — left empty, the UI shows "—". */
+  function fdMatch(m) {
+    var comp = m.competition || {};
+    var lg = leagueByFdCode(comp.code) || { id: 9999, name: comp.name || "", country: "", logo: comp.emblem || "", colour: "#33506E" };
+    var sc = m.score || {}, ft = sc.fullTime || {}, ht = sc.halfTime || {}, pens = sc.penalties || {};
+    var st = fdStatusFor(m);
+    var ref = (m.referees && m.referees[0] && m.referees[0].name) || null;
+    return {
+      fixture: {
+        id: m.id, referee: ref, timezone: "UTC", date: m.utcDate,
+        timestamp: Math.floor(Date.parse(m.utcDate) / 1000),
+        periods: { first: null, second: null },
+        venue: { id: null, name: "", city: "" },
+        status: { long: st.long, short: st.short, elapsed: st.elapsed }
+      },
+      league: { id: lg.id, name: comp.name || lg.name, country: lg.country || "", logo: lg.logo || comp.emblem || "", flag: null, season: SEASON, round: fdRound(m) },
+      teams: {
+        home: fdTeam(m.homeTeam, sc.winner ? sc.winner === "HOME_TEAM" : null),
+        away: fdTeam(m.awayTeam, sc.winner ? sc.winner === "AWAY_TEAM" : null)
+      },
+      goals: { home: ft.home == null ? null : ft.home, away: ft.away == null ? null : ft.away },
+      score: {
+        halftime: { home: ht.home == null ? null : ht.home, away: ht.away == null ? null : ht.away },
+        fulltime: { home: ft.home == null ? null : ft.home, away: ft.away == null ? null : ft.away },
+        extratime: { home: null, away: null },
+        penalty: { home: pens.home == null ? null : pens.home, away: pens.away == null ? null : pens.away }
+      }
+    };
+  }
+  /* v4 Match detail -> API-Football events shape, from the goals /
+     bookings / substitutions arrays the match object itself carries. */
+  function fdEvents(m) {
+    var out = [];
+    (m.goals || []).forEach(function (g) {
+      out.push({
+        time: { elapsed: g.minute, extra: g.injuryTime == null ? null : g.injuryTime },
+        team: { id: g.team.id, name: g.team.name },
+        player: g.scorer ? { id: g.scorer.id, name: g.scorer.name } : { id: null, name: "" },
+        assist: g.assist ? { id: g.assist.id, name: g.assist.name } : { id: null, name: null },
+        type: "Goal",
+        detail: g.type === "PENALTY" ? "Penalty" : g.type === "OWN" ? "Own Goal" : "Normal Goal",
+        comments: null
+      });
+    });
+    (m.bookings || []).forEach(function (b) {
+      out.push({
+        time: { elapsed: b.minute, extra: null },
+        team: { id: b.team.id, name: b.team.name },
+        player: b.player ? { id: b.player.id, name: b.player.name } : { id: null, name: "" },
+        assist: { id: null, name: null },
+        type: "Card",
+        detail: b.card === "RED" ? "Red Card" : b.card === "YELLOW_RED" ? "Second Yellow card" : "Yellow Card",
+        comments: null
+      });
+    });
+    (m.substitutions || []).forEach(function (s) {
+      out.push({
+        time: { elapsed: s.minute, extra: null },
+        team: { id: s.team.id, name: s.team.name },
+        player: s.playerOut ? { id: s.playerOut.id, name: s.playerOut.name } : { id: null, name: "" },
+        assist: s.playerIn ? { id: s.playerIn.id, name: s.playerIn.name } : { id: null, name: null },
+        type: "subst", detail: "Substitution", comments: null
+      });
+    });
+    return out.sort(function (a, b) { return a.time.elapsed - b.time.elapsed; });
+  }
+  /* v4 standings -> API-Football standings body. Only TOTAL tables are
+     league tables (HOME/AWAY splits are dropped); v4's comma-joined
+     form string ("W,W,D") becomes the AF layout ("WWD"); v4 rows carry
+     no zone descriptions, so description stays null and no legend is
+     invented. */
+  function fdStandingsBody(j, lg) {
+    var groups = (j.standings || []).filter(function (s) { return s.type === "TOTAL"; }).map(function (s) {
+      return (s.table || []).map(function (r) {
+        return {
+          rank: r.position, team: { id: r.team.id, name: r.team.name, logo: r.team.crest || "" },
+          points: r.points, goalsDiff: r.goalDifference, group: s.group || "",
+          form: (r.form || "").replace(/,/g, ""), description: null,
+          all: { played: r.playedGames, win: r.won, draw: r.draw, lose: r.lost, goals: { for: r.goalsFor, against: r.goalsAgainst } },
+          home: { played: 0, win: 0, draw: 0, lose: 0, goals: { for: 0, against: 0 } },
+          away: { played: 0, win: 0, draw: 0, lose: 0, goals: { for: 0, against: 0 } }
+        };
+      });
+    }).filter(function (rows) { return rows.length; });
+    return [{ league: { id: lg.id, name: (j.competition && j.competition.name) || lg.name, standings: groups } }];
+  }
+  function fdScorersList(j) {
+    return (j.scorers || []).map(function (s) {
+      return {
+        player: { id: s.player.id, name: s.player.name, photo: "" },
+        statistics: [{
+          team: { id: s.team.id, name: s.team.name, logo: s.team.crest || "" },
+          goals: { total: s.goals || 0, assists: s.assists == null ? 0 : s.assists },
+          games: { appearences: s.playedMatches == null ? null : s.playedMatches }
+        }]
+      };
+    });
+  }
+  function fdFetchJson(path) {
+    var base = path.split("?")[0];
+    var q = fdParseQuery(path);
+    if (base === "/fixtures") {
+      if (q.live === "all") {
+        /* ONE call for the whole board — never per league. */
+        return fdGet("/matches?status=IN_PLAY,PAUSED").then(function (j) { return fdEnvOf((j.matches || []).map(fdMatch)); });
+      }
+      if (q.id) return fdGet("/matches/" + encodeURIComponent(q.id)).then(function (m) { return fdEnvOf([fdMatch(m)]); });
+      if (q.date) {
+        return fdGet("/matches?dateFrom=" + encodeURIComponent(q.date) + "&dateTo=" + encodeURIComponent(q.date))
+          .then(function (j) { return fdEnvOf((j.matches || []).map(fdMatch)); });
+      }
+      if (q.league) {
+        var lg = leagueById(Number(q.league));
+        if (!lg || !lg.fd) return Promise.resolve(fdEnvOf([])); /* not covered by this provider: no call, no data */
+        var compPath = "/competitions/" + lg.fd + "/matches";
+        if (q.last) return fdGet(compPath + "?status=FINISHED").then(function (j) {
+          return fdEnvOf((j.matches || []).map(fdMatch).sort(function (a, b) { return b.fixture.timestamp - a.fixture.timestamp; }).slice(0, Number(q.last)));
+        });
+        if (q.next) return fdGet(compPath + "?status=SCHEDULED,TIMED").then(function (j) {
+          return fdEnvOf((j.matches || []).map(fdMatch).sort(function (a, b) { return a.fixture.timestamp - b.fixture.timestamp; }).slice(0, Number(q.next)));
+        });
+        return fdGet(compPath).then(function (j) { return fdEnvOf((j.matches || []).map(fdMatch)); });
+      }
+      return Promise.resolve(fdEnvOf([]));
+    }
+    /* The free plan has no lineups and no statistics feed: answered
+       locally (0 network calls) so the UI shows its honest states. */
+    if (base === "/fixtures/lineups") return Promise.resolve(fdEnvOf([]));
+    if (base === "/fixtures/statistics") return Promise.resolve(fdEnvOf([]));
+    if (base === "/fixtures/events") {
+      return fdGet("/matches/" + encodeURIComponent(q.fixture)).then(function (m) { return fdEnvOf(fdEvents(m)); });
+    }
+    if (base === "/standings") {
+      var slg = leagueById(Number(q.league));
+      if (!slg || !slg.fd) return Promise.resolve(fdEnvOf([]));
+      return fdGet("/competitions/" + slg.fd + "/standings").then(function (j) { return fdEnvOf(fdStandingsBody(j, slg)); });
+    }
+    if (base === "/players/topscorers") {
+      var tlg = leagueById(Number(q.league));
+      if (!tlg || !tlg.fd) return Promise.resolve(fdEnvOf([]));
+      return fdGet("/competitions/" + tlg.fd + "/scorers").then(function (j) { return fdEnvOf(fdScorersList(j)); });
+    }
+    return Promise.reject(new Error("football-data backend: unhandled path " + path));
+  }
+
+  function fetchJson(path) {
+    if (PROVIDER === "football-data") return fdFetchJson(path);
+    return LIVE ? liveFetchJson(path) : sampleFetchJson(path);
+  }
 
   /* Cached GET of a full response body. Fresh cache → zero hits.
      Stale cache + failed refetch → stale body served, flag set.
      No cache + failed fetch → rejects (the UI's failure state). */
   function cachedJson(path) {
-    var ent = memCache[path] || lsRead(path);
-    if (ent && typeof ent.t === "number" && ent.body) memCache[path] = ent; else ent = null;
+    /* Cache keys are namespaced per provider: flipping providers must
+       never serve another backend's cached bodies (above all, sample
+       bodies must never leak into a live mode). */
+    var ck = PROVIDER + "|" + path;
+    var ent = memCache[ck] || lsRead(ck);
+    if (ent && typeof ent.t === "number" && ent.body) memCache[ck] = ent; else ent = null;
     if (ent && Date.now() - ent.t < ttlFor(path)) { noteData(ent.t); return Promise.resolve(ent.body); }
-    if (inflight[path]) return inflight[path];
+    if (inflight[ck]) return inflight[ck];
     var p = fetchJson(path).then(function (body) {
       var e = { t: Date.now(), body: body };
-      memCache[path] = e; lsWrite(path, e); noteData(e.t);
-      delete inflight[path];
+      memCache[ck] = e; lsWrite(ck, e); noteData(e.t);
+      delete inflight[ck];
       return body;
     }).catch(function (err) {
-      delete inflight[path];
+      delete inflight[ck];
       if (ent) { staleServed = true; noteData(ent.t); return ent.body; }
       throw err;
     });
-    inflight[path] = p;
+    inflight[ck] = p;
     return p;
   }
   function apiGet(path) { return cachedJson(path).then(function (j) { return j.response || []; }); }
@@ -234,11 +482,13 @@
 
   var Api = {
     isLive: function () { return LIVE; },
+    provider: function () { return PROVIDER; },
+    leagueCovered: leagueCovered,
     /* Quota-shield reporting for the UI (same contract as ScoreLine). */
     takeStaleFlag: function () { var s = staleServed; staleServed = false; return s; },
     dataTime: function () { return lastDataMs || null; },
     clearCache: function () { memCache = {}; inflight = {}; lsClear(); },
-    getLeagues: function () { return Promise.resolve(LEAGUES.slice()); },
+    getLeagues: function () { return Promise.resolve(publicLeagues()); },
     leagueById: leagueById,
     getLiveBoard: function () {
       /* The endpoint is asked for live matches only; the state filter is
