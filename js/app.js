@@ -1,10 +1,11 @@
-/* GoalLine — app: hash routing, rendering, favourites, language, refresh. */
+/* GoalLine — app: hash routing, rendering, favourites, refresh. English only. */
 (function () {
   "use strict";
   var Api = window.GL_API, I = window.GL_I18N, todayStr = window.GL_TODAY;
   function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function storeSet(k, v) { try { localStorage.setItem(k, v); } catch ( e) { /* storage blocked: session-only */ } }
-  var lang = storeGet("goalline.lang") || "en";
+  var lang = "en"; // English only — any stored language preference is ignored and cleared.
+  try { localStorage.removeItem("goalline.lang"); } catch (e) { /* storage blocked */ }
   var favs = JSON.parse(storeGet("goalline.favs") || '{"teams":[],"leagues":[]}');
   if (!Array.isArray(favs.teams)) favs.teams = [];
   if (!Array.isArray(favs.leagues)) favs.leagues = [];
@@ -12,7 +13,7 @@
   var pending = {};
   var lastChecked = null;
 
-  function t(k) { return (I[lang] && I[lang][k]) || I.en[k] || k; }
+  function t(k) { return I.en[k] || k; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function $(s, el) { return (el || document).querySelector(s); }
   function isFavTeam(id) { return favs.teams.indexOf(Number(id)) >= 0; }
@@ -20,7 +21,7 @@
   function saveFavs() { storeSet("goalline.favs", JSON.stringify(favs)); }
   function toggleFavTeam(id) { id = Number(id); var i = favs.teams.indexOf(id); i >= 0 ? favs.teams.splice(i, 1) : favs.teams.push(id); saveFavs(); render(); }
   function toggleFavLeague(id) { id = Number(id); var i = favs.leagues.indexOf(id); i >= 0 ? favs.leagues.splice(i, 1) : favs.leagues.push(id); saveFavs(); render(); }
-  function locale() { return lang === "bn" ? "bn-BD" : "en-GB"; }
+  function locale() { return "en-GB"; }
   function fmtTime(iso) { var d = new Date(iso); return d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }); }
   function fmtDay(iso) { var d = new Date(iso); return d.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" }); }
   function dateLabel(dateStr) {
@@ -510,7 +511,6 @@
   function bindChrome() {
     document.querySelectorAll("[data-i18n]").forEach(function (el) { el.textContent = t(el.getAttribute("data-i18n")); });
     var sp = $("#searchInput"); if (sp) sp.placeholder = t("search_ph");
-    var lb = $("#langBtn"); if (lb) lb.textContent = t("language");
   }
 
   document.addEventListener("click", function (e) {
@@ -527,11 +527,6 @@
     if (card) location.hash = "#/match/" + card.getAttribute("data-open");
   });
 
-  $("#langBtn").addEventListener("click", function () {
-    lang = lang === "en" ? "bn" : "en";
-    storeSet("goalline.lang", lang);
-    bindChrome(); render();
-  });
   $("#searchInput").addEventListener("input", function (e) {
     var v = e.target.value.trim();
     location.hash = v ? "#/search/" + encodeURIComponent(v) : "#/";

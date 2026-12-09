@@ -1,5 +1,5 @@
-/* GoalLine — UI language strings. English default, বাংলা toggle.
-   Only UI chrome is translated; team/player names and scores are data. */
+/* GoalLine — UI language strings. English only.
+   Team/player names and scores are data, not UI chrome. */
 window.GL_I18N = {
   en: {
     live: "Live", fixtures: "Fixtures", results: "Results", leagues: "Leagues",
@@ -38,47 +38,7 @@ window.GL_I18N = {
     goalkeeper_saves: "Goalkeeper saves", total_passes: "Total passes", passes_accurate: "Passes accurate",
     passes_pct: "Passes %", expected_goals: "Expected goals (xG)",
     news_placeholder: "News feed not connected yet",
-    back: "Back", language: "বাংলা", today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow",
+    back: "Back", today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow",
     view_all_leagues: "All leagues", see_league: "League page"
-  },
-  bn: {
-    live: "লাইভ", fixtures: "সূচি", results: "ফলাফল", leagues: "লিগ",
-    news: "খবর", favourites: "পছন্দের",
-    search_ph: "দল, লিগ, ম্যাচ খুঁজুন…",
-    live_now: "এখন লাইভ", today_matches: "আজকের ম্যাচ", latest_results: "সর্বশেষ ফলাফল",
-    no_live: "এই মুহূর্তে কোনো লাইভ ম্যাচ নেই।", no_matches: "কোনো ম্যাচ পাওয়া যায়নি।",
-    sample_notice: "নমুনা ডেটা — লাইভ স্কোরের জন্য API কী যোগ করুন",
-    last_checked: "সর্বশেষ যাচাই", auto_refresh: "প্রায় প্রতি ২ মিনিটে আপডেট হয়",
-    stale_note: "সর্বশেষ পাওয়া স্কোর দেখানো হচ্ছে — লাইভ আপডেট সাময়িকভাবে বন্ধ",
-    lineups: "লাইনআপ", events: "ঘটনা", stats: "পরিসংখ্যান", info: "তথ্য",
-    standings: "পয়েন্ট তালিকা", top_scorers: "শীর্ষ গোলদাতা", scorer: "গোলদাতা",
-    formation: "ফরমেশন", starting_xi: "শুরুর একাদশ", substitutes: "বদলি খেলোয়াড়", coach: "কোচ",
-    goalkeeper: "গোলরক্ষক", defenders: "রক্ষণভাগ", midfielders: "মাঝমাঠ", forwards: "আক্রমণভাগ",
-    lineups_none: "এই ম্যাচের লাইনআপ এখনো প্রকাশ হয়নি। সাধারণত কিক-অফের প্রায় এক ঘণ্টা আগে এখানে আসে।",
-    stats_none: "বর্তমান ডেটা উৎস থেকে এই ম্যাচের পরিসংখ্যান পাওয়া যাচ্ছে না।",
-    events_none: "এই ম্যাচে এখনো কোনো ঘটনা রেকর্ড হয়নি।",
-    no_table: "এই প্রতিযোগিতার কোনো লিগ টেবিল নেই (নকআউট ফরম্যাট), অথবা বর্তমান ডেটায় টেবিলটি পাওয়া যাচ্ছে না।",
-    scorers_none: "বর্তমান ডেটায় এই প্রতিযোগিতার শীর্ষ গোলদাতার তথ্য পাওয়া যাচ্ছে না।",
-    goals_label: "গোল", assists_label: "অ্যাসিস্ট",
-    venue: "মাঠ", referee: "রেফারি", kickoff: "কিক-অফ", round: "রাউন্ড",
-    competition: "প্রতিযোগিতা", status: "অবস্থা", half_time_score: "প্রথমার্ধ", full_time_score: "পূর্ণ সময়",
-    penalties_score: "পেনাল্টি", minute: "মিনিট",
-    team: "দল", p: "খে", w: "জ", d: "ড্র", l: "হা", gf: "গো+", ga: "গো−", gd: "পার্থক্য", pts: "পয়েন্ট", form: "ফর্ম",
-    fav_team: "দল পছন্দে রাখুন", fav_league: "লিগ পছন্দে রাখুন",
-    your_favourites: "আপনার পছন্দের তালিকা", fav_matches: "আপনার পছন্দের দল/লিগের ম্যাচ",
-    no_favs: "এখনো কোনো পছন্দ নেই — যেকোনো দল বা লিগে তারা চিহ্ন দিন।",
-    upcoming: "আসন্ন", finished: "সমাপ্ত", not_started: "শুরু হয়নি",
-    half_time: "প্রথমার্ধ শেষ", full_time: "খেলা শেষ", postponed: "স্থগিত",
-    goal: "গোল", penalty_goal: "পেনাল্টি", own_goal: "আত্মঘাতী গোল", penalty_missed: "পেনাল্টি মিস",
-    yellow_card: "হলুদ কার্ড", red_card: "লাল কার্ড", second_yellow: "দ্বিতীয় হলুদ কার্ড",
-    substitution: "বদলি", var_event: "ভিএআর",
-    possession: "বল দখল", total_shots: "মোট শট", shots_on_goal: "লক্ষ্যে শট",
-    shots_off_goal: "লক্ষ্যছাড়া শট", blocked_shots: "ব্লকড শট", corner_kicks: "কর্নার",
-    fouls: "ফাউল", offsides: "অফসাইড", yellow_cards_stat: "হলুদ কার্ড", red_cards_stat: "লাল কার্ড",
-    goalkeeper_saves: "গোলরক্ষকের সেভ", total_passes: "মোট পাস", passes_accurate: "সঠিক পাস",
-    passes_pct: "পাস %", expected_goals: "প্রত্যাশিত গোল (xG)",
-    news_placeholder: "নিউজ ফিড এখনো যুক্ত হয়নি",
-    back: "পেছনে", language: "English", today: "আজ", yesterday: "গতকাল", tomorrow: "আগামীকাল",
-    view_all_leagues: "সব লিগ", see_league: "লিগের পাতা"
   }
 };
